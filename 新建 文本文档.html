@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>郑州460医院 - 科室位置查询</title>
+    <style>
+        /* 基础样式美化，提升页面体验 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 0 20px;
+            background-color: #f5f7fa;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #2c3e50;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .header p {
+            font-size: 16px;
+            color: #7f8c8d;
+        }
+        /* 查询区域样式 */
+        .query-area {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .query-area input {
+            width: 70%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            outline: none;
+        }
+        .query-area input:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+        }
+        .query-area button {
+            width: 28%;
+            padding: 12px 0;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .query-area button:hover {
+            background-color: #2980b9;
+        }
+        /* 结果展示区域样式 */
+        .result-area {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            min-height: 100px;
+            color: #333;
+            white-space: pre-line; /* 保留换行符，适配格式化后的结果 */
+            line-height: 1.8;
+        }
+        .result-area .empty {
+            color: #999;
+            text-align: center;
+            line-height: 100px;
+        }
+        .result-area .success {
+            color: #27ae60;
+        }
+        .result-area .error {
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <!-- 页面头部 -->
+    <div class="header">
+        <h1>郑州460医院 - 科室位置查询</h1>
+        <p>支持精确/模糊查询，输入科室名称即可查询位置及诊室信息</p>
+    </div>
+
+    <!-- 查询区域 -->
+    <div class="query-area">
+        <input type="text" id="deptInput" placeholder="请输入科室/诊室名称（如：外科、普通外科、激光整形美容皮肤科）">
+        <button id="queryBtn">查询</button>
+    </div>
+
+    <!-- 结果展示区域 -->
+    <div class="result-area" id="resultArea">
+        <div class="empty">查询结果将展示在这里...</div>
+    </div>
+
+    <script>
+        // 1. 科室位置数据源（保持精准匹配的核心逻辑）
+        const deptLocationMap = [
+            {
+                dept: "挂号收费处",
+                location: "门诊楼（1号楼）一楼大厅东侧挂号收费窗口、门诊楼（1号楼）一楼西侧退役军人诊区挂号收费窗口",
+                extra: "门诊挂号收费时间：07:40-12:00、14:20-17:30；其它时间挂号收费位置：住院部（2号楼）一楼东侧急诊收费窗口"
+            },
+            {
+                dept: "外科",
+                location: "门诊楼（1号楼）一楼西侧走廊",
+                children: [
+                    { subDept: "普通外科", room: "1号诊室" },
+                    { subDept: "胸外科", room: "2号诊室" },
+                    { subDept: "泌尿外科", room: "3号诊室" },
+                    { subDept: "伤口治疗创面修复门诊", room: "6号诊室" },
+                    { subDept: "骨科中心", room: "7号诊室" },
+                    { subDept: "疼痛科", room: "8号诊室" }
+                ]
+            },
+            {
+                dept: "内科",
+                location: "门诊楼（1号楼）二楼西侧走廊",
+                children: [
+                    { subDept: "心血管内科", room: "1号诊室" },
+                    { subDept: "中西结合科（老年医学科）", room: "2号诊室" },
+                    { subDept: "神经内科", room: "3号诊室" },
+                    { subDept: "内分泌代谢科", room: "5号诊室" },
+                    { subDept: "呼吸内科", room: "6号诊室" },
+                    { subDept: "肾病风湿免疫科", room: "7号诊室" },
+                    { subDept: "消化内科", room: "8号诊室" }
+                ]
+            },
+            { dept: "儿科", location: "门诊楼（1号楼）二楼东侧", room: "9号诊室" },
+            { dept: "老年病科", location: "门诊楼（1号楼）三楼东侧走廊", room: "16号诊室", alias: "综合检查科门诊" },
+            {
+                dept: "综合检查科",
+                location: "门诊楼（1号楼）三楼",
+                children: [
+                    { subDept: "肌电图", room: "9号诊室" },
+                    { subDept: "颅内多普勒血流图（TCD）发泡实验", room: "10号诊室" },
+                    { subDept: "脑电图动态血压检测", room: "11号诊室" },
+                    { subDept: "肝脏硬度检测", room: "12号诊室" },
+                    { subDept: "常规心电图动态心电图", room: "13号诊室" },
+                    { subDept: "骨密度测定、一氧化氮呼气测定、C13碳呼气试验", room: "15号诊室" }
+                ]
+            },
+            { dept: "肿瘤科", location: "门诊楼（1号楼）四楼西走廊", room: "1号诊室" },
+            { dept: "耳鼻喉科", location: "门诊楼（1号楼）四楼西走廊", room: "10号诊室" },
+            { dept: "眼科", location: "门诊楼（1号楼）四楼东走廊", room: "21号诊室" },
+            {
+                dept: "中医二科",
+                location: "门诊楼（1号楼）五楼西走廊",
+                children: [
+                    { subDept: "中医诊室一", room: "1号诊室" },
+                    { subDept: "中医诊室二", room: "2号诊室" },
+                    { subDept: "中医诊室三", room: "3号诊室" },
+                    { subDept: "中医诊室五", room: "5号诊室" },
+                    { subDept: "中医诊室六", room: "6号诊室" }
+                ]
+            },
+            {
+                dept: "专病门诊",
+                location: "门诊楼（1号楼）五楼东走廊",
+                children: [
+                    { subDept: "专病一诊室", room: "10号诊室" },
+                    { subDept: "专病二诊室", room: "11号诊室" },
+                    { subDept: "专病三诊室", room: "12号诊室" }
+                ]
+            },
+            {
+                dept: "名医堂",
+                location: "门诊楼（1号楼）六楼西走廊",
+                children: [
+                    { subDept: "专家诊室一" },
+                    { subDept: "专家诊室二" },
+                    { subDept: "专家诊室三" },
+                    { subDept: "专家诊室四" }
+                ]
+            },
+            { dept: "睡眠医学科", location: "门诊楼（1号楼）六楼东走廊" },
+            { dept: "临床心理科", location: "门诊楼（1号楼）六楼东走廊" },
+            { dept: "生殖医学科", location: "住院部（2号楼）2楼" },
+            { dept: "妇科门诊", location: "住院部（2号楼）二楼" },
+            { dept: "围产保健门诊", location: "住院部（2号楼）二楼" },
+            { dept: "母乳喂养门诊", location: "住院部（2号楼）二楼" },
+            { dept: "盆底康复门诊", location: "医疗综合楼一楼西走廊" },
+            { dept: "激光整形美容皮肤科", location: "医疗综合楼（3号楼）二楼" },
+            { dept: "口腔科", location: "医疗综合楼（3号楼）" },
+            { dept: "中医科康复科", location: "中医楼康复楼（6号楼）一楼" }
+        ];
+
+        // 2. 精准匹配查询函数（逻辑完全保留，仅修改结果返回格式）
+        function queryDeptLocation(input) {
+            const key = input.trim().toLowerCase();
+            if (!key) return { tip: "请输入科室名称后再查询！", type: "error" };
+
+            // 第一步：精确匹配
+            for (const item of deptLocationMap) {
+                // 精确匹配主科室/别名
+                const deptExactMatch = item.dept.toLowerCase() === key;
+                const aliasExactMatch = item.alias && item.alias.toLowerCase() === key;
+                if (deptExactMatch || aliasExactMatch) {
+                    return { content: formatResult(item), type: "success" };
+                }
+
+                // 精确匹配子科室
+                if (item.children) {
+                    const subExactItem = item.children.find(s => s.subDept.toLowerCase() === key);
+                    if (subExactItem) {
+                        const content = `${subExactItem.subDept}（隶属于${item.dept}）\n\n位置：${item.location}\n\n${subExactItem.room ? `诊室号：${subExactItem.room}` : "无明确诊室号"}`;
+                        return { content, type: "success" };
+                    }
+                }
+            }
+
+            // 第二步：模糊匹配
+            for (const item of deptLocationMap) {
+                const deptFuzzyMatch = item.dept.toLowerCase().includes(key);
+                const aliasFuzzyMatch = item.alias && item.alias.toLowerCase().includes(key);
+                if (deptFuzzyMatch || aliasFuzzyMatch) {
+                    return { content: formatResult(item), type: "success" };
+                }
+
+                if (item.children) {
+                    const subFuzzyItem = item.children.find(s => s.subDept.toLowerCase().includes(key));
+                    if (subFuzzyItem) {
+                        const content = `${subFuzzyItem.subDept}（隶属于${item.dept}）\n\n位置：${item.location}\n\n${subFuzzyItem.room ? `诊室号：${subFuzzyItem.room}` : "无明确诊室号"}`;
+                        return { content, type: "success" };
+                    }
+                }
+            }
+
+            // 无匹配结果
+            return { tip: `未查询到【${input}】的位置信息，请核对科室名称后重试！`, type: "error" };
+        }
+
+        // 3. 结果格式化函数（保持不变）
+        function formatResult(item) {
+            const result = {
+                title: item.dept + (item.alias ? `（别名：${item.alias}）` : ""),
+                location: `位置：${item.location}`,
+                room: item.room ? `诊室号：${item.room}` : "",
+                extra: item.extra || "",
+                children: ""
+            };
+
+            if (item.children && item.children.length) {
+                result.children = "下属诊室/子科室：\n" + 
+                    item.children.map(s => `  - ${s.subDept}${s.room ? `（${s.room}）` : "（无明确诊室号）"}`).join("\n");
+            }
+
+            return Object.values(result).filter(Boolean).join("\n\n");
+        }
+
+        // 4. 网页交互逻辑（替换弹窗，改为页面元素交互）
+        document.addEventListener('DOMContentLoaded', function() {
+            const deptInput = document.getElementById('deptInput');
+            const queryBtn = document.getElementById('queryBtn');
+            const resultArea = document.getElementById('resultArea');
+
+            // 点击查询按钮触发查询
+            queryBtn.addEventListener('click', function() {
+                const inputValue = deptInput.value;
+                const result = queryDeptLocation(inputValue);
+
+                // 更新结果展示区域
+                if (result.tip) {
+                    resultArea.innerHTML = `<div class="${result.type}">${result.tip}</div>`;
+                } else {
+                    resultArea.innerHTML = `<div class="${result.type}">${result.content}</div>`;
+                }
+            });
+
+            // 支持回车键触发查询（提升体验）
+            deptInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    queryBtn.click();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
